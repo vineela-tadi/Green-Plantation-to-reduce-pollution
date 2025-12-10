@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Plantation Photo Upload</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body {
+      height: 100%;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      background-color: #f0faff;
+      color: #1f2937; /* Tailwind gray-900 */
+    }
+    main {
+      flex: 1;
+    }
+    #uploadPreview img {
+      width: 300px;
+      border-radius: 10px;
+      border: 2px solid #555;
+      margin: 10px;
+    }
+    /* Smaller footer */
+    footer {
+      padding: 1rem 0;
+      font-size: 0.9rem;
+    }
+  </style>
+  <script>
+    function toggleDropdown() {
+      const menu = document.getElementById('dropdownMenu');
+      menu.classList.toggle('hidden');
+    }
+
+    window.onclick = function (event) {
+      if (!event.target.closest('#profileWrapper')) {
+        document.getElementById('dropdownMenu').classList.add('hidden');
+      }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const savedImage = localStorage.getItem("profileImage");
+      const navImg = document.getElementById("navbarProfilePic");
+      if (savedImage && navImg) navImg.src = savedImage;
+    });
+  </script>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <header class="bg-green-700 text-white sticky top-0 z-50 shadow-md">
+    <div class="max-w-7xl mx-auto flex justify-between items-center px-4 py-5">
+      <div class="flex items-center space-x-2">
+        <h1 class="text-xl md:text-2xl font-bold flex items-center">
+          🌱 <span class="ml-2">Plantation <span class="text-yellow-300">Project</span></span>
+        </h1>
+      </div>
+      <div class="flex items-center space-x-8 text-sm md:text-base font-bold">
+        <a href="home.html" class="hover:text-yellow-300">Home</a>
+        <a href="oxygen.html" class="hover:text-yellow-300">Oxygen Monitoring</a>
+        <a href="graph.html" class="hover:text-yellow-300">Graph</a>
+        <a href="fund.html" class="hover:text-yellow-300">Fund Collection</a>
+        <a href="volunteer.html" class="hover:text-yellow-300">Volunteer Register</a>
+        <a href="upload.html" class="text-yellow-300 underline">Upload Photo</a>
+        <div id="profileWrapper" class="relative ml-4">
+          <img id="navbarProfilePic"
+               src="https://cdn-icons-png.flaticon.com/512/149/149071.png"
+               alt="Profile"
+               class="w-8 h-8 rounded-full border-2 border-white cursor-pointer"
+               onclick="toggleDropdown()" />
+          <div id="dropdownMenu"
+               class="absolute right-2 sm:right-0 mt-2 w-44 bg-white text-black rounded shadow-lg hidden z-50 font-medium">
+            <a href="profile.html" class="block px-4 py-2 hover:bg-orange-100 hover:text-orange-700">My Profile</a>
+            <a href="rewards.html" class="block px-4 py-2 hover:bg-orange-100 hover:text-orange-700">Rewards</a>
+            <a href="contact.html" class="block px-4 py-2 hover:bg-orange-100 hover:text-orange-700">Contact Us</a>
+            <a href="help.html" class="block px-4 py-2 hover:bg-orange-100 hover:text-orange-700">Help</a>
+            <a href="logout.html" class="block px-4 py-2 text-red-600 hover:bg-orange-100 hover:text-red-700">Logout</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-5xl mx-auto px-4 py-10 text-center">
+    <h2 class="text-3xl font-bold mb-6">📷 Plantation Photo Upload with GPS</h2>
+
+    <form id="uploadForm" method="POST" action="/upload-plantation">
+      <input type="hidden" name="area" id="area">
+      <input type="hidden" name="location" id="location">
+      <input type="hidden" name="datetime" id="datetime">
+      <input type="hidden" name="before_image" id="formBefore">
+      <input type="hidden" name="after_image" id="formAfter">
+    </form>
+
+    <div class="font-semibold mb-2">🎥 Live Camera</div>
+    <div class="flex justify-center mb-4">
+      <video id="video" autoplay playsinline class="rounded border-2 border-gray-500 w-72"></video>
+    </div>
+
+    <button onclick="capturePhoto('before')" class="w-full sm:w-1/2 bg-green-600 hover:bg-green-700 text-white py-2 rounded mb-3 font-semibold">
+      📸 Capture Before Photo
+    </button>
+
+    <button onclick="capturePhoto('after')" class="w-full sm:w-1/2 bg-green-600 hover:bg-green-700 text-white py-2 rounded mb-3 font-semibold">
+      📸 Capture After Photo
+    </button>
+
+    <button onclick="upload()" class="w-full sm:w-1/2 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded font-semibold">
+      ⬆ Upload & Submit
+    </button>
+
+    <!-- Preview -->
+    <div id="uploadPreview" class="mt-8"></div>
+
+    <div class="flex justify-center gap-6 mt-8">
+      <a href="{{ url_for('plantation_gallery') }}" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded font-semibold">
+        🌿 View Plantation Gallery
+      </a>
+      <a href="{{ url_for('home') }}" class="bg-gray-700 hover:bg-gray-800 text-white px-6 py-2 rounded font-semibold">
+        🔙 Back
+      </a>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-green-700 text-white w-full text-center">
+    © 2025 Plantation Project | Powered by Volunteers 💚
+  </footer>
+
+  <!-- JS -->
+  <script>
+    let lat = "", lon = "", areaName = "";
+    let beforePhotos = [];
+    let afterPhotos = [];
+
+    // Geolocation
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(async position => {
+        lat = position.coords.latitude.toFixed(6);
+        lon = position.coords.longitude.toFixed(6);
+        document.getElementById("location").value = `Lat: ${lat}, Lon: ${lon}`;
+
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+          const data = await res.json();
+          areaName = data.address.city || data.address.town || data.address.village || data.display_name || "Unknown Area";
+          document.getElementById("area").value = areaName;
+        } catch {
+          document.getElementById("area").value = "Unable to fetch area";
+        }
+      }, () => {
+        document.getElementById("area").value = "Location permission denied";
+      });
+    } else {
+      document.getElementById("area").value = "Geolocation not supported";
+    }
+
+    // Camera setup
+    navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
+      document.getElementById("video").srcObject = stream;
+    }).catch(err => alert("Camera access denied: " + err));
+
+    // Capture photo
+    function capturePhoto(type) {
+      const video = document.getElementById("video");
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 240;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const time = new Date().toLocaleString();
+      ctx.fillStyle = "white";
+      ctx.font = "14px Arial";
+      ctx.fillText(`Lat: ${lat}, Lon: ${lon}`, 10, canvas.height - 40);
+      ctx.fillText(`Area: ${areaName.substring(0, 25)}...`, 10, canvas.height - 25);
+      ctx.fillText(`Time: ${time}`, 10, canvas.height - 10);
+
+      const dataURL = canvas.toDataURL();
+
+      if (type === 'before') {
+        beforePhotos = [dataURL];
+        alert("✅ Before photo captured.");
+      } else {
+        afterPhotos = [dataURL];
+        alert("✅ After photo captured.");
+      }
+
+      showPreview();
+    }
+
+    // Preview section
+    function showPreview() {
+      const resultDiv = document.getElementById("uploadPreview");
+      resultDiv.innerHTML = `
+        <h3 class="text-xl font-bold mb-4">📁 Uploaded Photos</h3>
+        <div class="flex justify-center flex-wrap gap-10">
+          <div>
+            <h4 class="text-green-700 font-semibold mb-2">🌱 Before Plantation</h4>
+            ${beforePhotos.map(url => `<img src="${url}" alt="Before Photo">`).join('')}
+          </div>
+          <div>
+            <h4 class="text-green-800 font-semibold mb-2">🌳 After Plantation</h4>
+            ${afterPhotos.map(url => `<img src="${url}" alt="After Photo">`).join('')}
+          </div>
+        </div>`;
+    }
+
+    // Upload
+    function upload() {
+      if (beforePhotos.length === 0 || afterPhotos.length === 0) {
+        alert("Please capture both before and after photos.");
+        return;
+      }
+
+      document.getElementById('formBefore').value = beforePhotos[0];
+      document.getElementById('formAfter').value = afterPhotos[0];
+      document.getElementById('datetime').value = new Date().toLocaleString();
+
+      alert("✅ Upload Successful!");
+      document.getElementById("uploadForm").submit();
+    }
+  </script>
+</body>
+</html>
